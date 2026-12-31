@@ -33,6 +33,10 @@ public class JwtTokenProvider {
     @Value("${app.jwt.expiration-ms:86400000}") // 24 horas
     private long jwtExpirationMs;
 
+    // En producción (application-prod.properties) es true: sin APP_JWT_SECRET no arranca.
+    @Value("${app.jwt.secret-obligatorio:false}")
+    private boolean secretObligatorio;
+
     /**
      * La clave de firma JWT debe provenir del entorno. Si no está configurada,
      * se genera una clave aleatoria efímera: segura frente a ataques, pero los
@@ -40,6 +44,10 @@ public class JwtTokenProvider {
      */
     @PostConstruct
     void init() {
+        if ((jwtSecret == null || jwtSecret.isBlank()) && secretObligatorio) {
+            throw new IllegalStateException(
+                    "APP_JWT_SECRET es obligatorio en producción (mínimo 32 caracteres).");
+        }
         if (jwtSecret == null || jwtSecret.isBlank()) {
             jwtSecret = generarClaveAleatoria();
             log.warn("==========================================================");

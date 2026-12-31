@@ -172,22 +172,20 @@ public class AuthService {
     // ==================== RECUPERACIÓN Y CAMBIO DE CONTRASEÑA ====================
 
     /**
-     * Paso 1 del flujo de recuperación: genera un código para el correo indicado.
-     * En este prototipo el código se registra en el log y se devuelve;
-     * en producción se enviará por correo electrónico.
+     * Paso 1 del flujo de recuperación: genera un código y lo envía por correo.
+     * La respuesta es la misma exista o no el correo, para no revelar cuentas.
      */
-    @Transactional(readOnly = true)
-    public String solicitarRecuperacion(String correo) {
+    @Transactional
+    public void solicitarRecuperacion(String correo) {
         if (correo == null || correo.isBlank()) {
             throw new RuntimeException("El correo electrónico es obligatorio.");
         }
         String correoNormalizado = correo.trim().toLowerCase();
         if (!usuarioRepository.existsByCorreo(correoNormalizado)) {
-            // Se responde de forma genérica para no revelar correos registrados
             log.info("Solicitud de recuperación para correo no registrado: {}", correoNormalizado);
-            return "";
+            return;
         }
-        return passwordResetService.generarCodigo(correoNormalizado);
+        passwordResetService.generarYEnviarCodigo(correoNormalizado);
     }
 
     /**

@@ -4,7 +4,11 @@
 # - El volumen postgres_data ya existe con los datos (se reutiliza).
 # - backend expone 8081 directo (para la app movil) y tambien por
 #   HTTPS via nginx (/api) para la web (mismo origen).
-# - Variables de entorno en .env (git-ignorado).
+# - Variables de entorno en .env (git-ignorado). Plantilla: .env.example
+# - Las credenciales NO tienen valor por defecto: si falta alguna en .env,
+#   "docker compose up" se detiene con un mensaje indicando cuál.
+# - El backend corre con el perfil "prod" (sin datos de demostración).
+#   Para desarrollo local: SPRING_PROFILES_ACTIVE=dev en .env.
 
 services:
 
@@ -16,7 +20,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       # Solo aplica en la PRIMERA inicializacion del volumen.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
       POSTGRES_DB: unbound
     ports:
       - "5433:5432"
@@ -37,8 +41,8 @@ services:
     container_name: unbound_storage
     restart: unless-stopped
     environment:
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-unboard}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-unboard-secret}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Define S3_ACCESS_KEY en .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Define S3_SECRET_KEY en .env}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
@@ -61,18 +65,29 @@ services:
     container_name: unbound_backend
     restart: unless-stopped
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/unbound
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-123456}
-      # >= 32 caracteres; se genera en .env. Sin ella, clave aleatoria
-      # efimera (invalida los tokens al reiniciar).
-      APP_JWT_SECRET: ${APP_JWT_SECRET:-}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      # >= 32 caracteres. Firma los JWT de sesion.
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?Define APP_JWT_SECRET en .env (min. 32 caracteres)}
       # Repositorio remoto de documentos
       APP_STORAGE_TIPO: s3
       APP_STORAGE_S3_ENDPOINT: http://storage:8333
-      APP_STORAGE_S3_ACCESS_KEY: ${S3_ACCESS_KEY:-unboard}
-      APP_STORAGE_S3_SECRET_KEY: ${S3_SECRET_KEY:-unboard-secret}
+      APP_STORAGE_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Define S3_ACCESS_KEY en .env}
+      APP_STORAGE_S3_SECRET_KEY: ${S3_SECRET_KEY:?Define S3_SECRET_KEY en .env}
       APP_STORAGE_S3_BUCKET: unboard
+      # Administrador inicial (se crea al arrancar si no existe)
+      APP_ADMIN_CORREO: ${APP_ADMIN_CORREO:-}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-}
+      # Correo saliente (codigos de recuperacion de contrasena)
+      SPRING_MAIL_HOST: ${SMTP_HOST:-}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SMTP_USUARIO:-}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD:-}
+      APP_MAIL_REMITENTE: ${SMTP_REMITENTE:-}
+      # Origenes web extra permitidos por CORS (vacio = solo mismo origen)
+      APP_CORS_ORIGENES: ${APP_CORS_ORIGENES:-}
     ports:
       - "8081:8081"
     volumes:
@@ -83,7 +98,7 @@ services:
       storage:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8081/swagger-ui.html"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8081/actuator/health"]
       interval: 15s
       timeout: 5s
       retries: 10

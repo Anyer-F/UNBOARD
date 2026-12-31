@@ -303,6 +303,38 @@ De esta manera se establecerá un flujo de:
 
 Actividad → Entrega → Revisión → Sugerencias y corrección (se repite si es necesario) → Aprobación → Actualización del expediente.
 
+Versionamiento de las entregas
+
+Cada entrega de una actividad de tipo Tarea se manejará mediante versiones numeradas (Versión 1, Versión 2, Versión 3, etc.), de forma que el ciclo de revisión y corrección nunca sobrescriba el trabajo que el apadrinado envió anteriormente. Esto permite conservar la evolución completa de cada entrega hasta su aprobación.
+
+El funcionamiento será el siguiente:
+
+Cuando el apadrinado comience a preparar su entrega, el sistema creará la Versión 1 en estado Borrador. Mientras la versión se encuentre en borrador, el apadrinado podrá agregar o quitar documentos, fotografías, evidencias y cartas, y escribir su comentario.
+Al enviar la entrega, la versión quedará cerrada: ya no podrá modificarse y pasará a revisión del coordinador.
+Si el coordinador solicita correcciones, sus sugerencias de mejora quedarán asociadas a esa versión específica.
+Para corregir, el sistema creará automáticamente una nueva versión (Versión 2, Versión 3, etc.) que partirá de los archivos y cartas de la versión anterior, de modo que el apadrinado solo tenga que quitar, reemplazar o agregar lo que el coordinador le indicó, sin volver a subir todo su trabajo.
+Los cambios realizados en la nueva versión no afectarán a las versiones anteriores, que se conservarán íntegras como registro. Los archivos que no cambien entre una versión y otra se reutilizarán en el repositorio de documentos, sin duplicarse.
+El ciclo se repetirá las veces que sea necesario hasta que el coordinador apruebe una versión. La versión aprobada será la que se considere definitiva.
+
+Cada versión de la entrega manejará los siguientes estados:
+
+Borrador: el apadrinado la está preparando.
+Enviada: el apadrinado la envió para revisión.
+En revisión: el coordinador la está revisando.
+Corrección solicitada: el coordinador escribió sugerencias de mejora.
+Aprobada: el coordinador la aprobó.
+
+Cada versión registrará su número, su estado, el comentario del apadrinado, la fecha de creación, la fecha de envío, la fecha de revisión y el coordinador que la revisó.
+
+Consulta de las versiones:
+
+El apadrinado podrá consultar la versión en la que está trabajando, las versiones que envió anteriormente y las sugerencias que recibió en cada una.
+El coordinador verá la última versión enviada para revisarla y podrá consultar las versiones anteriores con sus sugerencias, lo que le permitirá comprobar si las correcciones solicitadas fueron atendidas.
+
+Relación con el expediente y las exportaciones:
+
+La versión aprobada será la que se incorpore como entrega definitiva al expediente del apadrinado. Las carpetas .zip y el expediente PDF de una actividad incluirán únicamente la versión aprobada de cada entrega. El expediente PDF de un apadrinado mostrará la versión aprobada de cada actividad (o, si aún no ha sido aprobada, la última versión enviada) junto con las sugerencias recibidas en cada versión. Todas las versiones, sugerencias y cambios de estado quedarán registrados en el historial de la actividad para mantener la trazabilidad del proceso.
+
 Generación de expedientes PDF y carpetas ZIP
 
 La generación de expedientes y carpetas comprimidas es una función exclusiva del coordinador y solo podrá aplicarse a los apadrinados y actividades de las comunidades bajo su responsabilidad. El apadrinado no tendrá acceso a estas funciones.
@@ -421,6 +453,7 @@ Carga de documentos.
 Actualización de documentos.
 Revisión de entregas.
 Sugerencias y solicitudes de corrección.
+Creación y envío de nuevas versiones de las entregas.
 Aprobación de actividades.
 Generación de expedientes PDF y carpetas ZIP.
 Modificaciones relevantes del expediente.
@@ -536,6 +569,7 @@ Gestión de cartas y evidencias.
 Observaciones.
 Revisión de entregas.
 Sugerencias de mejora y solicitud de correcciones.
+Versionamiento de las entregas hasta su aprobación.
 Aprobación de actividades.
 Generación de expedientes PDF por apadrinado (con filtro de intervalo de tiempo) y por actividad.
 Generación de carpetas ZIP con entregas aprobadas, por apadrinado (con filtro de intervalo de tiempo) y por actividad.

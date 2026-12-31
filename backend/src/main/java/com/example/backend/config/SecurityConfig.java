@@ -3,6 +3,7 @@ package com.example.backend.config;
 import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -68,7 +69,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/login", "/api/auth/register",
                         "/api/auth/recuperar-password", "/api/auth/verificar-codigo",
                         "/api/auth/restablecer-password").permitAll()
+                // Documentación de la API (desactivada en prod: springdoc.*.enabled=false)
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
+                // Health check para Docker (solo expone UP/DOWN, sin detalles)
+                .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 // FASE A: el resto de la API requiere autenticación JWT.
@@ -79,16 +83,34 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Orígenes web autorizados a llamar a la API desde otro dominio.
+     * - La app móvil no usa CORS (no es un navegador).
+     * - La web de producción se sirve por nginx en el MISMO origen que /api,
+     *   así que tampoco lo necesita: en prod la lista queda vacía.
+     * - En desarrollo (Flutter web en otro puerto) se permite cualquier origen.
+     * La sesión viaja en la cabecera Authorization, no en cookies, por eso
+     * no se habilitan credenciales.
+     */
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
-        configuration.setAllowCredentials(true);
-        configuration.setMaxAge(3600L);
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.origenes:*}") String origenes) {
+        List<String> lista = Arrays.stream(origenes.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        if (lista.isEmpty()) {
+            return source; // sin CORS: solo peticiones del mismo origen
+        }
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOriginPatterns(lista);
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
+        configuration.setExposedHeaders(List.of("Content-Disposition", "Retry-After"));
+        configuration.setAllowCredentials(false);
+        configuration.setMaxAge(3600L);
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }

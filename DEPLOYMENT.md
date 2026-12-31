@@ -28,13 +28,47 @@ docker compose ps          # estado / healthchecks
 docker compose logs -f backend
 ```
 
-Variables de entorno en **`.env`** (git-ignorado, ya creado):
+Variables de entorno en **`.env`** (git-ignorado). Plantilla con todas las variables:
+**`.env.example`** → `cp .env.example .env` y reemplazar los valores.
+
+Las credenciales **no tienen valor por defecto**: si falta alguna, `docker compose up`
+se detiene indicando cuál.
 
 | Variable | Requisito |
 |---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` (por defecto) en el servidor; `dev` en la PC de desarrollo. |
 | `APP_JWT_SECRET` | ≥ 32 caracteres. Firma los JWT; si cambia, todos los tokens quedan inválidos. |
-| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Credenciales del repositorio de documentos (S3). Se generan en `.env`; el backend y SeaweedFS las comparten. |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Credenciales del repositorio de documentos (S3). El backend y SeaweedFS las comparten. |
 | `POSTGRES_PASSWORD` | Solo aplica en la **primera** inicialización del volumen. En una BD existente, cambiarla requiere `ALTER USER postgres PASSWORD ...` dentro del contenedor. |
+| `APP_ADMIN_CORREO` / `APP_ADMIN_PASSWORD` | Administrador inicial (contraseña ≥ 12 caracteres). Se crea al arrancar si no existe. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USUARIO`, `SMTP_PASSWORD`, `SMTP_REMITENTE` | Servidor de correo para enviar los códigos de recuperación de contraseña. |
+
+### Perfiles `prod` y `dev`
+
+| | `prod` (servidor) | `dev` (desarrollo local) |
+|---|---|---|
+| Datos de demostración (`admin@unbound.org / admin123`, código `CHIANTLA-26`) | **No** se crean | Se crean |
+| Credenciales (BD, JWT, S3) | Obligatorias: sin ellas **no arranca** | Tienen valores de desarrollo |
+| Sin ningún Administrador | **No arranca** (definir `APP_ADMIN_*`) | Usa el admin de demostración |
+| `admin@unbound.org` con la contraseña `admin123` | **No arranca** | Permitido |
+| Código de recuperación sin SMTP | Error en el log (nunca se escribe el código) | Se escribe en el log para probar |
+| SQL en los logs (`show-sql`) | Desactivado | Activado |
+
+**Pasar una base de datos de pruebas a producción:** las cuentas de demostración
+(`admin@unbound.org`, `carlos.mendez@…`, `maria.lopez@…` con `password123`, etc.) deben
+eliminarse o cambiar su contraseña. Para la cuenta `admin@unbound.org` basta con definir
+`APP_ADMIN_CORREO=admin@unbound.org` y `APP_ADMIN_PASSWORD=...`: al arrancar se reemplaza
+la contraseña de demostración. Lo recomendable es arrancar producción con una **base de
+datos nueva**.
+
+### Recuperación de contraseña
+
+1. El usuario pide el código (`/api/auth/recuperar-password`); la respuesta es la misma
+   exista o no el correo.
+2. Se genera un código de 6 dígitos, se guarda **solo su hash** en la tabla
+   `codigo_recuperacion` (migración V7) y se envía por correo.
+3. El código vence a los **10 minutos**, se bloquea tras **5 intentos fallidos** y no se
+   genera uno nuevo si se pidió otro hace menos de 60 segundos.
 
 Endpoints resultantes:
 
@@ -43,7 +77,20 @@ Endpoints resultantes:
 | API (móvil / directo) | `http://<host>:8081` — la app móvil usa esto como *base URL* (ella agrega `/api/...`) |
 | App web | `https://localhost/` (HTTPS, mismo origen para `/api`) |
 | API por HTTPS | `https://localhost/api/...` (proxy nginx → backend) |
-| Swagger | `http://<host>:8081/swagger-ui.html` |
+| Swagger | `http://<host>:8081/swagger-ui.html` — **solo en `dev`**; en `prod` está desactivado |
+| Health check | `http://<host>:8081/actuator/health` — responde `{"status":"UP"}`, sin detalles (lo usa Docker) |
+
+### Protecciones HTTP
+
+- **Límite de intentos:** login, registro y los tres pasos de recuperación de contraseña
+  aceptan como máximo **20 peticiones por minuto por IP** (cada endpoint cuenta aparte).
+  Al pasarse responde `429` con `Retry-After`. Ajustable con `APP_LIMITE_INTENTOS_MAXIMO`
+  (`0` lo desactiva). El contador está en memoria: vale para una sola instancia del backend.
+  La IP real se toma de `X-Forwarded-For` solo cuando la petición llega desde nginx (red
+  interna); si alguien llama a `:8081` directo, esa cabecera se ignora.
+- **CORS:** en `prod` está cerrado (la web va por nginx en el mismo origen y la app móvil no
+  usa CORS). Para autorizar otra web: `APP_CORS_ORIGENES=https://panel.tu-dominio.org`.
+  En desarrollo con Flutter web usar `APP_CORS_ORIGENES=*` en `.env`.
 
 ## HTTPS
 
@@ -67,7 +114,7 @@ Los archivos de certs están en `.gitignore` — nunca commitear claves privadas
 
 ## Notas de operación
 
-- **Esquema de BD:** lo gestiona **Flyway** (`backend/src/main/resources/db/migration/V1..V6`).
+- **Esquema de BD:** lo gestiona **Flyway** (`backend/src/main/resources/db/migration/V1..V7`).
   El backend arranca con `spring.jpa.hibernate.ddl-auto=none` — nunca dejar que Hibernate
   modifique el esquema en producción.
 - **BD ya creada** (como la actual `unbound`): Flyway la *baselinea* en V1 y aplica V2..V6
