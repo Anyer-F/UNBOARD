@@ -139,7 +139,41 @@ Los archivos de certs están en `.gitignore` — nunca commitear claves privadas
   `http://10.0.2.2:8081`; para un dispositivo real en la misma red: `http://<IP-del-host>:8081`;
   si solo se expone por nginx: `https://<dominio>`.
 - **Escalar:** la app móvil no comparte sesiones (JWT stateless), así que el backend podría
-  replicarse detrás de un balanceador sin cambios de código.
+  replicarse detrás de un balanceador. Lo único que habría que cambiar es el límite de
+  intentos, que cuenta en memoria de cada instancia (pasarlo a Redis o al balanceador).
+
+## Respaldos
+
+El servicio `backup` (`deploy/backup/`) hace un respaldo completo **todos los días a las
+02:00** (hora de Guatemala) en la carpeta `./respaldos` del servidor (git-ignorada):
+
+| Carpeta | Contenido |
+|---|---|
+| `respaldos/bd/unbound_AAAA-MM-DD_HHMM.dump` | volcado de PostgreSQL (`pg_dump -Fc`); se conservan los últimos **14 días** |
+| `respaldos/archivos/` | copia del repositorio S3: entregas, material y PDF/ZIP |
+| `respaldos/uploads/` | archivos subidos antes de V6 (volumen `uploads_data`) |
+
+La copia de archivos es incremental y **nunca borra**: si un archivo se elimina del
+repositorio, sigue en el respaldo. Horario y retención se cambian en `.env`
+(`BACKUP_CRON`, `BACKUP_DIAS`, `BACKUP_TZ`).
+
+```bash
+# Respaldo manual (por ejemplo antes de actualizar)
+docker compose exec backup respaldar.sh
+
+# Ver el resultado de los respaldos programados
+docker compose logs backup
+
+# Restaurar (sin nombre usa el volcado más reciente)
+docker compose stop backend
+docker compose run --rm backup restaurar.sh unbound_2026-12-30_0200.dump
+docker compose start backend
+```
+
+> **Importante:** `./respaldos` está en el mismo servidor. Si se pierde el disco, se pierden
+> también los respaldos. Copiar esa carpeta **fuera del servidor** con regularidad (disco
+> externo, Google Drive / OneDrive, otro servidor). Los volcados contienen datos personales
+> de los apadrinados: guardarlos en un lugar con acceso restringido.
 
 ## Pruebas
 

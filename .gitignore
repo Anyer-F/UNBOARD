@@ -31,3 +31,6 @@ Thumbs.db
 
 # TLS certificates (self-signed de prueba / reales) — nunca commitear
 deploy/web/certs/
+
+# Respaldos de la base de datos y archivos — nunca commitear
+respaldos/

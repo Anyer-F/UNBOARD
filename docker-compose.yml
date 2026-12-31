@@ -1,5 +1,5 @@
 # Pila completa UNBOARD: PostgreSQL + repositorio de documentos (S3) +
-# Backend (Spring Boot) + Web (nginx/TLS).
+# Backend (Spring Boot) + Web (nginx/TLS) + respaldos diarios.
 #
 # - El volumen postgres_data ya existe con los datos (se reutiliza).
 # - backend expone 8081 directo (para la app movil) y tambien por
@@ -116,6 +116,38 @@ services:
       - "443:443"
     depends_on:
       backend:
+        condition: service_healthy
+
+  # Respaldos diarios: volcado de PostgreSQL + copia del repositorio S3.
+  # Se guardan en ./respaldos del servidor (git-ignorado). Copiarlos
+  # periódicamente FUERA del servidor (disco externo, nube): un respaldo
+  # en la misma máquina no protege si se pierde el disco. Ver DEPLOYMENT.md.
+  backup:
+
+    build:
+      context: ./deploy/backup
+    container_name: unbound_backup
+    restart: unless-stopped
+    environment:
+      TZ: ${BACKUP_TZ:-America/Guatemala}
+      BACKUP_CRON: ${BACKUP_CRON:-0 2 * * *}
+      BACKUP_DIAS: ${BACKUP_DIAS:-14}
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: unbound
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      S3_ENDPOINT: http://storage:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Define S3_ACCESS_KEY en .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Define S3_SECRET_KEY en .env}
+      S3_BUCKET: unboard
+    volumes:
+      - ./respaldos:/respaldos
+      # Archivos subidos antes de V6 (solo lectura)
+      - uploads_data:/uploads:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
         condition: service_healthy
 
 volumes:
